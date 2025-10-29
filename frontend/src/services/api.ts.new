@@ -1,0 +1,94 @@
+import axios from 'axios';
+import {
+  User,
+  LoginRequest,
+  RegisterRequest,
+  AuthResponse,
+  Itinerary,
+  CreateItineraryRequest,
+  UpdateItineraryRequest,
+} from '@/types';
+
+const API_BASE_URL = 'http://127.0.0.1:8000';
+
+// Create axios instance with default config
+const api = axios.create({
+  baseURL: API_BASE_URL,
+});
+
+// Request interceptor
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('access_token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+// Response interceptor
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('access_token');
+      window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
+// Auth API
+export const authAPI = {
+  login: async (credentials: LoginRequest): Promise<AuthResponse> => {
+    const formData = new URLSearchParams();
+    formData.append('username', credentials.username);
+    formData.append('password', credentials.password);
+
+    const { data } = await api.post<AuthResponse>('/api/auth/login', formData, {
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+    });
+    return data;
+  },
+
+  register: async (userData: RegisterRequest): Promise<User> => {
+    const { data } = await api.post<User>('/api/auth/register', userData);
+    return data;
+  },
+
+  getCurrentUser: async (): Promise<User> => {
+    const { data } = await api.get<User>('/api/auth/me');
+    return data;
+  },
+};
+
+// Itineraries API
+export const itinerariesAPI = {
+  getAll: async (): Promise<Itinerary[]> => {
+    const { data } = await api.get<Itinerary[]>('/api/itineraries');
+    return data;
+  },
+
+  getById: async (id: number): Promise<Itinerary> => {
+    const { data } = await api.get<Itinerary>(`/api/itineraries/${id}`);
+    return data;
+  },
+
+  create: async (itinerary: CreateItineraryRequest): Promise<Itinerary> => {
+    const { data } = await api.post<Itinerary>('/api/itineraries', itinerary);
+    return data;
+  },
+
+  update: async (id: number, updates: UpdateItineraryRequest): Promise<Itinerary> => {
+    const { data } = await api.put<Itinerary>(`/api/itineraries/${id}`, updates);
+    return data;
+  },
+
+  delete: async (id: number): Promise<void> => {
+    await api.delete(`/api/itineraries/${id}`);
+  },
+};
